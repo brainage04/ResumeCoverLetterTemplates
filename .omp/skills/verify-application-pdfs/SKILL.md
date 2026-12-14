@@ -21,20 +21,25 @@ echo "$out"
 (
 set -x
 command -v pdflatex pdfinfo pdftotext && test -f resume/Anonymous-Resume-Template.tex && test -f cover_letter/Anonymous-Cover-Letter-Template.tex
-for src in cover_letter/*.tex resume/*.tex; do
+for src in cover_letter/Anonymous-Cover-Letter-Template.tex resume/Anonymous-Resume-Template.tex; do
   pdflatex -no-shell-escape -interaction=nonstopmode -halt-on-error -output-directory="$out" "$src"
   pdf="$out/$(basename "$src" .tex).pdf"
   pdfinfo "$pdf" | grep -E '^(Pages|Title):'
   pdftotext -layout "$pdf" - >"$pdf.txt"
   grep -F 'Candidate Name' "$pdf.txt"
   case "$src" in
-    resume/*) grep -F 'Referees' "$pdf.txt" ;;
-    cover_letter/*) grep -F 'Dear Hiring Manager' "$pdf.txt" ;;
+    resume/*)
+      pdfinfo "$pdf" | grep -E '^Title:[[:space:]]+Resume$'
+      grep -A1 'Referees' "$pdf.txt" | grep -F 'Available on request.'
+      ;;
+    cover_letter/*)
+      pdfinfo "$pdf" | grep -E '^Title:[[:space:]]+Cover Letter$'
+      awk '/Dear Hiring Manager/{greeting=1} /InsertTextHere/ && greeting{body=1} END{exit !body}' "$pdf.txt"
+      ;;
   esac
   pdfinfo -url "$pdf" | grep -F 'mailto:candidate@example.com'
 done
-) >"$out/run.log" 2>&1
-cat "$out/run.log"
+) 2>&1 | tee "$out/run.log"
 ```
 
 ## Drive
